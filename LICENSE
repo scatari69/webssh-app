@@ -1,0 +1,36 @@
+WebSSH Non-Commercial Standalone Use License
+
+Copyright (c) 2026 scatari69. All rights reserved.
+
+Permission is granted to access, download, install, run, study, modify, and
+distribute this project and modified versions solely for non-commercial
+purposes, as a standalone application. This permission applies to individuals
+and organizations. Copies and modified versions must include this license and
+remain subject to its terms; modified versions must be clearly identified as
+modified.
+
+Commercial use is prohibited without prior written permission from the
+copyright holder. Commercial use includes use in connection with for-profit business operations,
+use to provide a paid service, and use intended for commercial advantage or
+monetary compensation, whether or not the software itself is sold.
+
+Incorporating, embedding, linking, integrating, or otherwise using any part of
+this project in or as part of another application, product, or service is
+prohibited without prior written permission from the copyright holder,
+including for non-commercial purposes. Normal use of this standalone
+application with its documented dependencies and an SSH server is permitted.
+
+No permission is granted to sublicense or impose different license terms,
+except as otherwise required by applicable law or permitted by a separate
+written agreement with the copyright holder. All rights not expressly granted
+are reserved.
+
+This license applies only to material in this project that the copyright
+holder is entitled to license. Third-party components are subject to their own
+licenses; this license does not alter rights or obligations under those licenses.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
