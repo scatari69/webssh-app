@@ -5,6 +5,8 @@ const path = require('node:path');
 
 require('dotenv').config();
 
+const { buildIpMatcher } = require('./middleware/ipAllowlist');
+
 /**
  * Конфигурация читается один раз при старте и валидируется целиком: процесс
  * либо поднимается с полным набором корректных значений, либо не поднимается
@@ -177,6 +179,24 @@ config.isProduction = config.env === 'production';
  * и rate limit, и блокировку по IP — то есть обесценить всю защиту от перебора.
  */
 config.trustProxyHops = int('TRUST_PROXY_HOPS', 1, { min: 0, max: 10 });
+
+/**
+ * Жёсткий список IP/CIDR внешнего reverse proxy (например, в другой сети).
+ * Когда задан, Express и WebSocket доверяют X-Forwarded-For только от этих
+ * адресов, а прямые подключения с любых других IP отклоняются.
+ */
+config.trustedProxies = list('TRUSTED_PROXIES');
+
+for (const [name, entries] of [
+  ['TRUSTED_PROXIES', config.trustedProxies],
+  ['IP_ALLOWLIST', config.access.ipAllowlist],
+]) {
+  try {
+    buildIpMatcher(entries);
+  } catch (err) {
+    errors.push(`${name}: ${err.message}`);
+  }
+}
 
 if (config.session.absoluteTimeoutMs < config.session.idleTimeoutMs) {
   errors.push('SESSION_ABSOLUTE_TIMEOUT_MS не может быть меньше SESSION_IDLE_TIMEOUT_MS');

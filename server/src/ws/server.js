@@ -6,6 +6,7 @@ const { WebSocketServer } = require('ws');
 
 const config = require('../config');
 const { resolveSessionUser } = require('../auth/rbac');
+const { buildIpMatcher, ipMatches } = require('../middleware/ipAllowlist');
 const audit = require('../services/audit');
 const manager = require('../ssh/manager');
 const { TerminalSession } = require('../ssh/session');
@@ -19,7 +20,11 @@ const PATH = '/ws/terminal';
  * доверять всей цепочке значило бы разрешить подделать адрес в журнале.
  */
 function clientIp(req) {
-  const header = req.headers['x-forwarded-for'];
+  const peer = req.socket.remoteAddress || null;
+  const proxyMatcher = buildIpMatcher(config.trustedProxies);
+  const trustHeader = proxyMatcher ? ipMatches(proxyMatcher, peer) : config.trustProxyHops > 0;
+
+  const header = trustHeader ? req.headers['x-forwarded-for'] : null;
   if (header) {
     const chain = String(header)
       .split(',')
@@ -28,7 +33,7 @@ function clientIp(req) {
     const candidate = chain[chain.length - config.trustProxyHops];
     if (candidate) return candidate;
   }
-  return req.socket.remoteAddress || null;
+  return peer;
 }
 
 /**
@@ -84,6 +89,30 @@ function createWebSocketServer({ server, sessionMiddleware }) {
     if (pathname !== PATH) {
       socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
       socket.destroy();
+      return;
+    }
+
+    const proxyMatcher = buildIpMatcher(config.trustedProxies);
+    if (proxyMatcher && !ipMatches(proxyMatcher, req.socket.remoteAddress)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    const allowlistMatcher = buildIpMatcher(config.access.ipAllowlist);
+    if (allowlistMatcher && !ipMatches(allowlistMatcher, clientIp(req))) {
+      audit.record({
+        action: 'terminal.rejected',
+        outcome: 'failure',
+        userId: null,
+        actorUsername: null,
+        ip: clientIp(req),
+        userAgent: req.headers['user-agent'] || null,
+        detail: { reason: 'ip_not_allowed' },
+      });
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        failAndClose(ws, CLOSE.FORBIDDEN, 'ip_not_allowed', 'Доступ с вашего IP-адреса запрещён.');
+      });
       return;
     }
 

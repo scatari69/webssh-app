@@ -24,10 +24,11 @@ services:
     volumes:
       - ./data:/data
       - ./keys:/keys
-    # Порт приложения публикуется напрямую: TLS и проксирование обеспечиваются
-    # внешним reverse proxy (Nginx / NPM / Traefik / Cloudflare и т.п.).
+    # По умолчанию слушаем только loopback. Если reverse proxy находится в
+    # другой сети, задайте BIND_HOST=0.0.0.0 (или IP интерфейса) и жёстко
+    # укажите IP прокси в TRUSTED_PROXIES.
     ports:
-      - "${PORT:-3000}:${PORT:-3000}"
+      - "${BIND_HOST:-127.0.0.1}:${PORT:-3000}:${PORT:-3000}"
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777

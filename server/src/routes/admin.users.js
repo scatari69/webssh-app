@@ -161,16 +161,22 @@ router.patch('/users/:id', (req, res) => {
   }
 
   const updated = users.setActive(id, isActive);
+  const terminalsClosed = !isActive ? terminalManager.closeAllForUser(id, 'user_deactivated') : 0;
 
   audit.record({
     req,
     action: isActive ? 'user.activated' : 'user.deactivated',
     targetType: 'user',
     targetId: id,
-    detail: { username: user.username },
+    detail: !isActive
+      ? { username: user.username, terminals_closed: terminalsClosed }
+      : { username: user.username },
   });
 
-  return res.json({ user: users.toPublic(updated) });
+  return res.json({
+    user: users.toPublic(updated),
+    ...(!isActive ? { terminals_closed: terminalsClosed } : {}),
+  });
 });
 
 /**

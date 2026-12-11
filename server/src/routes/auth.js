@@ -14,6 +14,7 @@ const {
 const audit = require('../services/audit');
 const totpService = require('../services/totp');
 const users = require('../services/users');
+const terminalManager = require('../ssh/manager');
 
 const router = express.Router();
 
@@ -48,6 +49,7 @@ router.post('/login', async (req, res, next) => {
     }
 
     if (users.isLocked(user)) {
+      await password.verifyDummy(rawPassword);
       audit.record({
         req,
         action: 'auth.login',
@@ -61,6 +63,7 @@ router.post('/login', async (req, res, next) => {
     }
 
     if (!user.is_active) {
+      await password.verifyDummy(rawPassword);
       audit.record({
         req,
         action: 'auth.login',
@@ -141,6 +144,7 @@ router.post('/logout', async (req, res, next) => {
     const sessionUser = req.session && (req.session.user || null);
 
     if (sessionUser) {
+      terminalManager.closeAllForUser(sessionUser.id, 'logout');
       audit.record({
         req,
         action: 'auth.logout',

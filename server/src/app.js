@@ -9,6 +9,7 @@ const config = require('./config');
 const { requireCsrf } = require('./auth/csrf');
 const { requireAdmin } = require('./auth/rbac');
 const { createSessionMiddleware } = require('./auth/session');
+const { createIpAllowlist, createProxyGuard } = require('./middleware/ipAllowlist');
 const { createLoginRateLimiter, createTotpRateLimiter } = require('./middleware/rateLimit');
 const adminAuditRoutes = require('./routes/admin.audit');
 const adminSessionRoutes = require('./routes/admin.sessions');
@@ -38,12 +39,15 @@ function websocketOrigins() {
 function createApp() {
   const app = express();
 
-  // Приложение всегда работает за Caddy. Значение — число, а не true:
-  // доверять произвольной цепочке X-Forwarded-For нельзя, иначе клиент
-  // подделает свой адрес и обойдёт лимиты и блокировки.
-  app.set('trust proxy', config.trustProxyHops);
+  // Если задан TRUSTED_PROXIES, Express доверяет X-Forwarded-For только от
+  // этих адресов; иначе — ровно config.trustProxyHops ближайшим прокси.
+  app.set('trust proxy', config.trustedProxies.length ? config.trustedProxies : config.trustProxyHops);
   app.disable('x-powered-by');
   app.disable('etag');
+
+  // Барьеры по IP стоят первыми — до сессий, БД и любых маршрутов.
+  app.use(createProxyGuard(config.trustedProxies));
+  app.use(createIpAllowlist(config.access.ipAllowlist));
 
   app.use(
     helmet({
@@ -83,7 +87,11 @@ function createApp() {
 
   // Лимит навешивается до маршрута, то есть до обращения к bcrypt.
   app.use('/api/login', createLoginRateLimiter());
-  app.use('/api/totp/verify', createTotpRateLimiter());
+  const totpLimiter = createTotpRateLimiter();
+  app.use('/api/totp/verify', totpLimiter);
+  app.use('/api/totp/confirm', totpLimiter);
+  app.use('/api/totp/recovery-codes', totpLimiter);
+  app.delete('/api/totp', totpLimiter);
 
   // Проверка токена — до маршрутов, чтобы ни один мутирующий обработчик не
   // мог оказаться забытым. Рукопожатие WebSocket сюда не попадает: заголовок

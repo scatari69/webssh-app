@@ -49,14 +49,18 @@ openssl rand -base64 48   # -> SESSION_SECRET
 openssl rand -base64 32   # -> ENCRYPTION_KEY (exactly 32 bytes decoded)
 ```
 
-Set the public address and proxy hop count in `.env`:
+Set the public address and reverse proxy settings in `.env`:
 
 ```ini
 PORT=3000
+BIND_HOST=127.0.0.1
+TRUSTED_PROXIES=
 TRUST_PROXY_HOPS=1
 PUBLIC_ORIGIN=https://webssh.example.com
 ```
 
+> If your reverse proxy runs on another host/network, set `BIND_HOST=0.0.0.0` (or the VPN/LAN interface IP) and lock `TRUSTED_PROXIES` to the exact IP/CIDR of your proxy — direct requests from any other IP will be rejected with `403`.
+>
 > `PUBLIC_ORIGIN` must match the exact URL users open in their browser (scheme, host, and non-default port). It is checked against the `Origin` header on WebSocket upgrade.
 >
 > All secrets can also be mounted as files via `<NAME>_FILE` (Docker secrets), which is preferred in production over plain environment variables.
