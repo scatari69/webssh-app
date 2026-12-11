@@ -171,12 +171,12 @@ const config = {
 config.isProduction = config.env === 'production';
 
 /**
- * Приложение работает исключительно за Caddy, поэтому реальный IP берётся из
- * X-Forwarded-For. Доверяем ровно одному прокси: если доверять произвольному
- * заголовку, любой сможет подделать адрес и обойти и rate limit, и блокировку
- * по IP — то есть обесценить всю защиту от перебора.
+ * Приложение работает за внешним reverse proxy, поэтому реальный IP берётся из
+ * X-Forwarded-For. Доверяем ровно заданному числу прокси-хопов (по умолчанию 1):
+ * если доверять произвольному заголовку, любой сможет подделать адрес и обойти
+ * и rate limit, и блокировку по IP — то есть обесценить всю защиту от перебора.
  */
-config.trustProxyHops = 1;
+config.trustProxyHops = int('TRUST_PROXY_HOPS', 1, { min: 0, max: 10 });
 
 if (config.session.absoluteTimeoutMs < config.session.idleTimeoutMs) {
   errors.push('SESSION_ABSOLUTE_TIMEOUT_MS не может быть меньше SESSION_IDLE_TIMEOUT_MS');

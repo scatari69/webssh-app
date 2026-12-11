@@ -24,9 +24,10 @@ services:
     volumes:
       - ./data:/data
       - ./keys:/keys
-    networks:
-      - internal
-    # Портов наружу нет намеренно: единственная точка входа — Caddy.
+    # Порт приложения публикуется напрямую: TLS и проксирование обеспечиваются
+    # внешним reverse proxy (Nginx / NPM / Traefik / Cloudflare и т.п.).
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
@@ -35,8 +36,7 @@ services:
     security_opt:
       - no-new-privileges:true
     # Проба описана и в образе, но здесь она на виду у того, кто правит
-    # compose, и её параметры можно менять, не пересобирая образ. От неё
-    # зависит запуск caddy: тот ждёт condition: service_healthy.
+    # compose, и её параметры можно менять, не пересобирая образ.
     healthcheck:
       test:
         - CMD
@@ -57,45 +57,3 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
-
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on:
-      app:
-        condition: service_healthy
-    ports:
-      - "80:80"
-      - "443:443"
-      # HTTP/3. Без него всё работает, но на мобильных сетях он заметно
-      # устойчивее к смене соединения.
-      - "443:443/udp"
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
-      # Директива целиком, а не значение: пустая переменная должна давать
-      # пустую строку, иначе `email` без аргумента ломает разбор конфига и
-      # Caddy не стартует вовсе. Подробнее — в комментарии в Caddyfile.
-      ACME_EMAIL_DIRECTIVE: ${ACME_EMAIL:+email ${ACME_EMAIL}}
-      ACME_CA_DIRECTIVE: ${ACME_CA_DIRECTIVE:-}
-      APP_UPSTREAM: app:${PORT:-3000}
-    volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      # Здесь лежат выпущенные сертификаты и ключ ACME-аккаунта. Каталог
-      # обязан переживать пересоздание контейнера: у Let's Encrypt недельные
-      # лимиты на выпуск, и его потеря означает повторный выпуск.
-      #
-      # Прав тут выправлять не нужно: официальный образ caddy работает от
-      # root и создаст содержимое сам.
-      - ./caddy/data:/data
-      - ./caddy/config:/config
-    networks:
-      - internal
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
-
-networks:
-  internal:
-    driver: bridge

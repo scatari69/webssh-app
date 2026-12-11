@@ -15,7 +15,6 @@ node_modules/
 # в историю. Вернуть секрет из истории git нельзя.
 keys/
 data/
-caddy/config/
 *.key
 *.pem
 id_rsa

@@ -9,8 +9,9 @@
 приватный ключ задаёт администратор — рядовой пользователь их не видит.
 
 Стек: Node.js 20 / Express / ws / ssh2 / better-sqlite3, фронтенд —
-vanilla JS без сборщика (xterm.js раздаётся из `node_modules`), Caddy
-впереди, всё через docker compose. Подробности — в `README.md`.
+vanilla JS без сборщика (xterm.js раздаётся из `node_modules`),
+всё через docker compose без встроенного reverse proxy (рассчитано на
+внешний Nginx / NPM / Traefik / Cloudflare). Подробности — в `README.md`.
 
 Команды:
 

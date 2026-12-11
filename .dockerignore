@@ -25,6 +25,5 @@
 
 # Не нужно приложению во время работы.
 docker-compose*.yml
-caddy
 README.md
 CLAUDE.md

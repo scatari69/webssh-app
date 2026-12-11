@@ -24,11 +24,3 @@ services:
       - ./web:/app/web:ro
     command: ["node", "--watch", "src/index.js"]
     read_only: false
-    # Прямой доступ к backend мимо Caddy — удобно, когда нужно отделить
-    # проблему приложения от проблемы прокси.
-    ports:
-      - "127.0.0.1:3000:3000"
-
-  caddy:
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
