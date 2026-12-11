@@ -45,6 +45,10 @@ function register(session) {
   session.onClosed = () => sessions.delete(session.id);
 }
 
+function get(sessionId) {
+  return sessions.get(sessionId) || null;
+}
+
 function list() {
   return [...sessions.values()].map((session) => ({
     id: session.id,
@@ -55,7 +59,17 @@ function list() {
     bytes_in: session.bytesIn,
     bytes_out: session.bytesOut,
     ip: session.ip,
+    detached: Boolean(session.isDetached),
+    detached_at: session.detachedAt ? new Date(session.detachedAt).toISOString() : null,
   }));
+}
+
+function closeById(sessionId, reason = 'terminated_by_admin') {
+  const session = sessions.get(sessionId);
+  if (!session) return null;
+  const summary = { id: session.id, user_id: session.user.id, username: session.user.username };
+  session.terminate(CLOSE.FORBIDDEN, reason, 'Сессия завершена администратором.');
+  return summary;
 }
 
 /**
@@ -109,8 +123,10 @@ function stopIdleSweeper() {
 module.exports = {
   canOpen,
   register,
+  get,
   list,
   countForUser,
+  closeById,
   closeAllForUser,
   closeAll,
   sweepIdle,

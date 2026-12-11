@@ -21,6 +21,7 @@ import {
 } from '../common/i18n.js';
 import { FLAVORS, getTheme, initTheme, setTheme } from '../common/theme.js';
 import { initAuditLog, reloadAuditLog } from './auditLog.js';
+import { initSessions, reloadSessions } from './sessions.js';
 import { initSshHost, refreshSshLabels } from './sshHost.js';
 import { el, node, pageError, reportError } from './ui.js';
 import { initUsers, reloadUsers } from './users.js';
@@ -105,19 +106,25 @@ renderThemeChips();
     showWhoami();
     refreshSshLabels();
     reloadUsers().catch(reportError);
+    reloadSessions().catch(reportError);
     reloadAuditLog().catch(reportError);
   });
 
   el('admin-main').hidden = false;
 
   // Действия в одном разделе оставляют след в другом: создание пользователя
-  // и правка хоста попадают в журнал, поэтому он перечитывается следом.
+  // и правка хоста попадают в журнал, а отключение пользователя рвёт его сессии.
   const refreshAudit = () => {
+    reloadAuditLog().catch(reportError);
+  };
+  const refreshAfterUserChange = () => {
+    reloadSessions().catch(reportError);
     reloadAuditLog().catch(reportError);
   };
 
   await Promise.all([
-    initUsers({ currentUser: me, onChange: refreshAudit }),
+    initUsers({ currentUser: me, onChange: refreshAfterUserChange }),
+    initSessions({ onChange: refreshAudit }),
     initSshHost({ onChange: refreshAudit }),
     initAuditLog(),
   ]);

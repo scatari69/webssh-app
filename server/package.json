@@ -14,6 +14,7 @@
     "dev": "node --watch src/index.js",
     "migrate": "node src/db/migrate.js",
     "seed": "node src/db/seed.js",
+    "rotate-key": "node src/crypto/rotateKey.js",
     "test": "node --test \"test/**/*.test.js\"",
     "test:e2e": "node test/e2e/run.js"
   },

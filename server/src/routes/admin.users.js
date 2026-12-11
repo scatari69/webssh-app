@@ -12,6 +12,14 @@ const router = express.Router();
 
 const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,32}$/;
 const ROLES = new Set(['admin', 'user']);
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 200;
+
+function clampInt(raw, fallback, min, max) {
+  const value = Number.parseInt(Array.isArray(raw) ? raw[0] : raw, 10);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(Math.max(value, min), max);
+}
 
 function parseId(value) {
   const id = Number(value);
@@ -28,8 +36,15 @@ function wouldRemoveLastAdmin(user) {
   return user.role === 'admin' && user.is_active && users.countActiveAdmins() <= 1;
 }
 
-router.get('/users', (_req, res) => {
-  res.json({ users: users.list().map(users.toPublic) });
+router.get('/users', (req, res) => {
+  const limit = clampInt(req.query.limit, DEFAULT_LIMIT, 1, MAX_LIMIT);
+  const offset = clampInt(req.query.offset, 0, 0, Number.MAX_SAFE_INTEGER);
+  res.json({
+    users: users.list({ limit, offset }).map(users.toPublic),
+    limit,
+    offset,
+    total: users.count(),
+  });
 });
 
 /**

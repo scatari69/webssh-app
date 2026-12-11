@@ -32,17 +32,26 @@ function clampInt(raw, fallback, min, max) {
  * кнопке и после каждого действия, и такие записи вытеснили бы из
  * последней сотни всё остальное.
  */
+function cleanStr(raw) {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return typeof value === 'string' ? value.trim().slice(0, 64) : '';
+}
+
 router.get('/audit', (req, res) => {
   const limit = clampInt(req.query.limit, DEFAULT_LIMIT, 1, MAX_LIMIT);
   const offset = clampInt(req.query.offset, 0, 0, Number.MAX_SAFE_INTEGER);
+  const action = cleanStr(req.query.action) || undefined;
+  const actor = cleanStr(req.query.actor) || undefined;
+  const rawOutcome = cleanStr(req.query.outcome);
+  const outcome = rawOutcome === 'success' || rawOutcome === 'failure' ? rawOutcome : undefined;
 
   res.json({
-    entries: audit.list({ limit, offset }),
+    entries: audit.list({ limit, offset, action, actor, outcome }),
     limit,
     offset,
-    // Чтобы страница могла честно написать «последние 100 из 4213», а не
+    // Чтобы страница могла честно написать «1–50 из 4213», а не
     // делать вид, что записей ровно столько, сколько показано.
-    total: audit.count(),
+    total: audit.count({ action, actor, outcome }),
   });
 });
 

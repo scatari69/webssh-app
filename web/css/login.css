@@ -96,6 +96,16 @@
   background: none;
 }
 
+.qr-code {
+  align-self: center;
+  display: block;
+  width: 196px;
+  height: 196px;
+  border-radius: var(--radius);
+  background: #fff;
+  image-rendering: pixelated;
+}
+
 .otpauth-link {
   display: inline-block;
   min-height: var(--touch-target);

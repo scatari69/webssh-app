@@ -8,6 +8,7 @@ import {
   formatDate,
   node,
   openDialog,
+  renderPager,
   renderTable,
   reportError,
   showSecret,
@@ -16,9 +17,11 @@ import {
 } from './ui.js';
 
 const MIN_PASSWORD_LENGTH = 12;
+const PAGE_SIZE = 20;
 
 let me = null;
 let onChanged = () => {};
+let offset = 0;
 
 function chip(text, extraClass) {
   return node('span', extraClass ? `chip ${extraClass}` : 'chip', text);
@@ -280,10 +283,16 @@ function bindCreateForm(reload) {
 async function load() {
   const container = el('users-table');
   try {
-    const { users } = await api.get('/api/admin/users');
+    const data = await api.get(`/api/admin/users?limit=${PAGE_SIZE}&offset=${offset}`);
+    if (offset > 0 && data.users.length === 0 && data.total > 0) {
+      offset = Math.max(0, Math.floor((data.total - 1) / PAGE_SIZE) * PAGE_SIZE);
+      return load();
+    }
+
+    el('users-count').textContent = t('users.total', { total: data.total });
 
     renderTable(container, {
-      rows: users,
+      rows: data.users,
       rowAttrs: (user) => ({
         'data-username': user.username,
         'data-self': String(Boolean(me && me.id === user.id)),
@@ -310,6 +319,16 @@ async function load() {
         { label: t('users.colState'), cell: stateCell },
         { label: t('users.colActions'), mobileLabel: '', cell: (user) => actionsCell(user, load) },
       ],
+    });
+
+    renderPager(el('users-pager'), {
+      total: data.total,
+      limit: data.limit,
+      offset: data.offset,
+      onPage: (nextOffset) => {
+        offset = nextOffset;
+        load();
+      },
     });
   } catch (err) {
     reportError(err);

@@ -1,5 +1,6 @@
 'use strict';
 
+const config = require('../config');
 const { getDb } = require('../db');
 
 /**
@@ -104,21 +105,88 @@ function parseDetail(value) {
   }
 }
 
-function list({ limit = 100, offset = 0 } = {}) {
+const PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const OUTCOMES = new Set(['success', 'failure']);
+
+function escapeLike(str) {
+  return String(str).replace(/[\\%_]/g, '\\$&');
+}
+
+function buildWhere({ action, actor, outcome } = {}) {
+  const clauses = [];
+  const params = [];
+
+  if (action) {
+    clauses.push("action LIKE ? ESCAPE '\\'");
+    params.push(`${escapeLike(action)}%`);
+  }
+  if (actor) {
+    clauses.push("actor_username LIKE ? ESCAPE '\\' COLLATE NOCASE");
+    params.push(`%${escapeLike(actor)}%`);
+  }
+  if (outcome && OUTCOMES.has(outcome)) {
+    clauses.push('outcome = ?');
+    params.push(outcome);
+  }
+
+  return {
+    sql: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '',
+    params,
+  };
+}
+
+function list({ limit = 100, offset = 0, action, actor, outcome } = {}) {
+  const where = buildWhere({ action, actor, outcome });
   return getDb()
     .prepare(
       `SELECT id, user_id, actor_username, action, outcome, target_type, target_id,
               terminal_session_id, ip, user_agent, detail, created_at
          FROM audit_log
+         ${where.sql}
         ORDER BY id DESC
         LIMIT ? OFFSET ?`
     )
-    .all(limit, offset)
+    .all(...where.params, limit, offset)
     .map((entry) => ({ ...entry, detail: parseDetail(entry.detail) }));
 }
 
-function count() {
-  return getDb().prepare('SELECT COUNT(*) AS count FROM audit_log').get().count;
+function count(filters = {}) {
+  const where = buildWhere(filters);
+  return getDb()
+    .prepare(`SELECT COUNT(*) AS count FROM audit_log ${where.sql}`)
+    .get(...where.params).count;
 }
 
-module.exports = { record, list, count, redact };
+/** Удаляет записи старше retentionDays; использует индекс idx_audit_created. */
+function prune(retentionDays = config.audit.retentionDays) {
+  const days = Number(retentionDays);
+  if (!Number.isFinite(days) || days < 1) return 0;
+  const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
+  return getDb().prepare('DELETE FROM audit_log WHERE created_at < ?').run(cutoff).changes;
+}
+
+let pruner = null;
+
+function startPruner() {
+  if (pruner) return pruner;
+  const run = () => {
+    try {
+      const removed = prune();
+      if (removed > 0) console.info(`[audit] ротация: удалено записей ${removed}`);
+    } catch (err) {
+      console.error('[audit] ошибка ротации журнала:', err.message);
+    }
+  };
+  run();
+  pruner = setInterval(run, PRUNE_INTERVAL_MS);
+  pruner.unref();
+  return pruner;
+}
+
+function stopPruner() {
+  if (!pruner) return;
+  clearInterval(pruner);
+  pruner = null;
+}
+
+module.exports = { record, list, count, prune, startPruner, stopPruner, redact };

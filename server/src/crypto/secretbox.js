@@ -22,9 +22,12 @@ const NONCE_LENGTH = 12;
 const TAG_LENGTH = 16;
 const HEADER_LENGTH = 2 + NONCE_LENGTH;
 
-const keyring = new Map([[config.secrets.encryptionKeyId, config.secrets.encryptionKey]]);
-if (config.secrets.previousEncryptionKey) {
-  keyring.set(config.secrets.previousEncryptionKeyId, config.secrets.previousEncryptionKey);
+function keyFor(keyId) {
+  if (keyId === config.secrets.encryptionKeyId) return config.secrets.encryptionKey;
+  if (config.secrets.previousEncryptionKey && keyId === config.secrets.previousEncryptionKeyId) {
+    return config.secrets.previousEncryptionKey;
+  }
+  return null;
 }
 
 /**
@@ -48,7 +51,7 @@ function buildAad(context) {
 function seal(plaintext, context) {
   const aad = buildAad(context);
   const keyId = config.secrets.encryptionKeyId;
-  const key = keyring.get(keyId);
+  const key = keyFor(keyId);
   const nonce = crypto.randomBytes(NONCE_LENGTH);
 
   const cipher = crypto.createCipheriv('aes-256-gcm', key, nonce, { authTagLength: TAG_LENGTH });
@@ -77,7 +80,7 @@ function open(blob, context) {
   }
 
   const keyId = blob[1];
-  const key = keyring.get(keyId);
+  const key = keyFor(keyId);
   if (!key) {
     throw new Error(
       `secretbox: нет ключа с id=${keyId}. Если это старый ключ, укажите его ` +

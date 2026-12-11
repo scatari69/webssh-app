@@ -7,9 +7,12 @@
 
 import { api } from '../common/api.js';
 import { t } from '../common/i18n.js';
-import { el, formatDateTime, node, renderTable, reportError, withBusy } from './ui.js';
+import { el, formatDateTime, node, renderPager, renderTable, reportError, withBusy } from './ui.js';
 
-const LIMIT = 100;
+const LIMIT = 50;
+
+let offset = 0;
+let filters = { actor: '', action: '', outcome: '' };
 
 
 /** `{a: 1, b: {c: 2}}` → `a=1  b={"c":2}` — компактнее JSON и читается. */
@@ -54,15 +57,27 @@ function detailCell(entry) {
   return box;
 }
 
+function buildQuery() {
+  const params = new URLSearchParams({ limit: String(LIMIT), offset: String(offset) });
+  if (filters.actor) params.set('actor', filters.actor);
+  if (filters.action) params.set('action', filters.action);
+  if (filters.outcome) params.set('outcome', filters.outcome);
+  return params.toString();
+}
+
 async function load() {
   const container = el('audit-table');
 
   try {
-    const data = await api.get(`/api/admin/audit?limit=${LIMIT}`);
+    const data = await api.get(`/api/admin/audit?${buildQuery()}`);
+    if (offset > 0 && data.entries.length === 0 && data.total > 0) {
+      offset = Math.max(0, Math.floor((data.total - 1) / LIMIT) * LIMIT);
+      return load();
+    }
 
     el('audit-count').textContent =
       data.total > data.entries.length
-        ? t('audit.shownOf', { shown: data.entries.length, total: data.total })
+        ? t('pager.range', { from: data.offset + 1, to: data.offset + data.entries.length, total: data.total })
         : t('audit.total', { total: data.total });
 
     renderTable(container, {
@@ -86,6 +101,16 @@ async function load() {
         { label: t('audit.colDetail'), cell: detailCell },
       ],
     });
+
+    renderPager(el('audit-pager'), {
+      total: data.total,
+      limit: data.limit,
+      offset: data.offset,
+      onPage: (nextOffset) => {
+        offset = nextOffset;
+        load();
+      },
+    });
   } catch (err) {
     reportError(err);
     container.replaceChildren(node('p', 'empty', t('audit.loadFailed')));
@@ -94,6 +119,26 @@ async function load() {
 
 export function initAuditLog() {
   el('audit-refresh').addEventListener('click', (event) => withBusy(event.currentTarget, load));
+
+  const form = el('audit-filter');
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    filters = {
+      actor: el('audit-filter-actor').value.trim(),
+      action: el('audit-filter-action').value.trim(),
+      outcome: el('audit-filter-outcome').value,
+    };
+    offset = 0;
+    load();
+  });
+
+  el('audit-filter-reset').addEventListener('click', () => {
+    form.reset();
+    filters = { actor: '', action: '', outcome: '' };
+    offset = 0;
+    load();
+  });
+
   return load();
 }
 

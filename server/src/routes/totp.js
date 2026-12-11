@@ -3,6 +3,7 @@
 const express = require('express');
 
 const csrf = require('../auth/csrf');
+const qr = require('../auth/qr');
 const { requireAuth, requireAuthOrPendingMfa, requirePendingMfa } = require('../auth/rbac');
 const { establishSession } = require('../auth/session');
 const audit = require('../services/audit');
@@ -39,7 +40,7 @@ router.post('/enroll', requireAuthOrPendingMfa, (req, res) => {
     targetId: user.id,
   });
 
-  return res.json({ secret, otpauth_uri: uri });
+  return res.json({ secret, otpauth_uri: uri, qr_data_uri: qr.toDataUri(uri) });
 });
 
 /**

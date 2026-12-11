@@ -47,6 +47,7 @@ const DICT = {
       enrollHint:
         'Для этой учётной записи нужна двухфакторная аутентификация. Добавьте секрет в приложение-аутентификатор и подтвердите кодом.',
       enrollOpenApp: 'Открыть в приложении-аутентификаторе',
+      qrAlt: 'QR-код для приложения-аутентификатора',
       enrollManual: 'Или введите секрет вручную',
       copySecret: 'Скопировать секрет',
       enrollCode: 'Код из приложения',
@@ -116,6 +117,7 @@ const DICT = {
       copyNeedsHttps: 'Копирование недоступно без HTTPS',
       pasteUnavailable: 'Вставка недоступна: используйте Cmd/Ctrl+V или жест системы',
       fontSize: 'Размер шрифта: {size}',
+      reattached: 'Сессия восстановлена',
     },
 
     account: {
@@ -169,6 +171,7 @@ const DICT = {
       you: 'это вы',
       empty: 'Пользователей нет.',
       loadFailed: 'Список не загрузился.',
+      total: 'всего: {total}',
       createTitle: 'Создать пользователя',
       usernameHint: '3–32 символа: латиница, цифры, точка, дефис, подчёркивание',
       roleHint: 'Администратору двухфакторка обязательна',
@@ -279,6 +282,37 @@ const DICT = {
       loadFailed: 'Журнал не загрузился.',
       shownOf: 'показаны последние {shown} из {total}',
       total: 'записей: {total}',
+      filterActor: 'Пользователь',
+      filterAction: 'Действие (например, terminal.)',
+      filterOutcomeAll: 'Любой итог',
+      filterApply: 'Найти',
+      filterReset: 'Сбросить',
+    },
+
+    sessions: {
+      title: 'Активные сессии',
+      hint: 'Открытые прямо сейчас терминалы и сессии в окне переподключения.',
+      count: 'активных: {count}',
+      colUser: 'Пользователь',
+      colState: 'Состояние',
+      colOpened: 'Открыта',
+      colActivity: 'Активность',
+      colTraffic: 'Трафик',
+      colIp: 'Адрес',
+      active: 'подключена',
+      detached: 'ожидает переподключения',
+      terminate: 'Завершить',
+      confirmTitle: 'Завершить сессию {user}?',
+      confirmBody: 'SSH-соединение будет немедленно разорвано.',
+      terminatedToast: 'Сессия {user} завершена',
+      empty: 'Активных сессий нет.',
+      loadFailed: 'Список сессий не загрузился.',
+    },
+
+    pager: {
+      prev: 'Назад',
+      next: 'Вперёд',
+      range: '{from}–{to} из {total}',
     },
 
     action: {
@@ -300,8 +334,12 @@ const DICT = {
       'ssh_config.host_key_learned': 'Запомнен ключ хоста',
       'ssh_config.host_key_mismatch': 'Ключ хоста не совпал',
       'terminal.open': 'Открыт терминал',
+      'terminal.detach': 'Обрыв терминала (ожидание переподключения)',
+      'terminal.reattach': 'Переподключение к терминалу',
       'terminal.close': 'Закрыт терминал',
+      'terminal.terminated_by_admin': 'Терминал завершён администратором',
       'terminal.rejected': 'Терминал не открылся',
+      'crypto.key_rotated': 'Перешифрованы секреты (ротация ключа)',
     },
 
     dialog: { cancel: 'Отмена', confirm: 'Подтвердить', done: 'Готово', copy: 'Скопировать' },
@@ -409,6 +447,7 @@ const DICT = {
       enrollHint:
         'Для цього облікового запису потрібна двофакторна автентифікація. Додайте секрет до застосунку-автентифікатора й підтвердьте кодом.',
       enrollOpenApp: 'Відкрити в застосунку-автентифікаторі',
+      qrAlt: 'QR-код для застосунку-автентифікатора',
       enrollManual: 'Або введіть секрет вручну',
       copySecret: 'Скопіювати секрет',
       enrollCode: 'Код із застосунку',
@@ -478,6 +517,7 @@ const DICT = {
       copyNeedsHttps: 'Копіювання недоступне без HTTPS',
       pasteUnavailable: 'Вставлення недоступне: скористайтеся Cmd/Ctrl+V або жестом системи',
       fontSize: 'Розмір шрифту: {size}',
+      reattached: 'Сесію відновлено',
     },
 
     account: {
@@ -531,6 +571,7 @@ const DICT = {
       you: 'це ви',
       empty: 'Користувачів немає.',
       loadFailed: 'Список не завантажився.',
+      total: 'усього: {total}',
       createTitle: 'Створити користувача',
       usernameHint: '3–32 символи: латиниця, цифри, крапка, дефіс, підкреслення',
       roleHint: 'Адміністратору двофакторка обов’язкова',
@@ -641,6 +682,37 @@ const DICT = {
       loadFailed: 'Журнал не завантажився.',
       shownOf: 'показано останні {shown} із {total}',
       total: 'записів: {total}',
+      filterActor: 'Користувач',
+      filterAction: 'Дія (наприклад, terminal.)',
+      filterOutcomeAll: 'Будь-який підсумок',
+      filterApply: 'Знайти',
+      filterReset: 'Скинути',
+    },
+
+    sessions: {
+      title: 'Активні сесії',
+      hint: 'Відкриті просто зараз термінали та сесії у вікні перепідключення.',
+      count: 'активних: {count}',
+      colUser: 'Користувач',
+      colState: 'Стан',
+      colOpened: 'Відкрито',
+      colActivity: 'Активність',
+      colTraffic: 'Трафік',
+      colIp: 'Адреса',
+      active: 'підключена',
+      detached: 'очікує перепідключення',
+      terminate: 'Завершити',
+      confirmTitle: 'Завершити сесію {user}?',
+      confirmBody: 'SSH-з’єднання буде негайно розірвано.',
+      terminatedToast: 'Сесію {user} завершено',
+      empty: 'Активних сесій немає.',
+      loadFailed: 'Список сесій не завантажився.',
+    },
+
+    pager: {
+      prev: 'Назад',
+      next: 'Далі',
+      range: '{from}–{to} із {total}',
     },
 
     action: {
@@ -662,8 +734,12 @@ const DICT = {
       'ssh_config.host_key_learned': 'Запам’ятано ключ хоста',
       'ssh_config.host_key_mismatch': 'Ключ хоста не збігся',
       'terminal.open': 'Відкрито термінал',
+      'terminal.detach': 'Обрив термінала (очікування перепідключення)',
+      'terminal.reattach': 'Перепідключення до термінала',
       'terminal.close': 'Закрито термінал',
+      'terminal.terminated_by_admin': 'Термінал завершено адміністратором',
       'terminal.rejected': 'Термінал не відкрився',
+      'crypto.key_rotated': 'Перешифровано секрети (ротація ключа)',
     },
 
     dialog: { cancel: 'Скасувати', confirm: 'Підтвердити', done: 'Готово', copy: 'Скопіювати' },
@@ -771,6 +847,7 @@ const DICT = {
       enrollHint:
         'This account requires two-factor authentication. Add the secret to your authenticator app and confirm with a code.',
       enrollOpenApp: 'Open in authenticator app',
+      qrAlt: 'QR code for authenticator app',
       enrollManual: 'Or enter the secret manually',
       copySecret: 'Copy secret',
       enrollCode: 'Code from the app',
@@ -840,6 +917,7 @@ const DICT = {
       copyNeedsHttps: 'Copying requires HTTPS',
       pasteUnavailable: 'Paste unavailable: use Cmd/Ctrl+V or the system gesture',
       fontSize: 'Font size: {size}',
+      reattached: 'Session restored',
     },
 
     account: {
@@ -893,6 +971,7 @@ const DICT = {
       you: 'you',
       empty: 'No users.',
       loadFailed: 'Could not load the list.',
+      total: 'total: {total}',
       createTitle: 'Create user',
       usernameHint: '3–32 characters: letters, digits, dot, hyphen, underscore',
       roleHint: 'Two-factor is mandatory for administrators',
@@ -1002,6 +1081,37 @@ const DICT = {
       loadFailed: 'Could not load the log.',
       shownOf: 'showing the last {shown} of {total}',
       total: 'entries: {total}',
+      filterActor: 'User',
+      filterAction: 'Action (e.g. terminal.)',
+      filterOutcomeAll: 'Any result',
+      filterApply: 'Filter',
+      filterReset: 'Reset',
+    },
+
+    sessions: {
+      title: 'Active sessions',
+      hint: 'Currently open terminals and sessions waiting to reconnect.',
+      count: 'active: {count}',
+      colUser: 'User',
+      colState: 'State',
+      colOpened: 'Opened',
+      colActivity: 'Last activity',
+      colTraffic: 'Traffic',
+      colIp: 'Address',
+      active: 'connected',
+      detached: 'waiting to reconnect',
+      terminate: 'Terminate',
+      confirmTitle: 'Terminate {user}’s session?',
+      confirmBody: 'The SSH connection will be closed immediately.',
+      terminatedToast: 'Terminated {user}’s session',
+      empty: 'No active sessions.',
+      loadFailed: 'Could not load sessions.',
+    },
+
+    pager: {
+      prev: 'Previous',
+      next: 'Next',
+      range: '{from}–{to} of {total}',
     },
 
     action: {
@@ -1023,8 +1133,12 @@ const DICT = {
       'ssh_config.host_key_learned': 'Host key remembered',
       'ssh_config.host_key_mismatch': 'Host key mismatch',
       'terminal.open': 'Terminal opened',
+      'terminal.detach': 'Terminal detached (waiting for reconnect)',
+      'terminal.reattach': 'Terminal reattached',
       'terminal.close': 'Terminal closed',
+      'terminal.terminated_by_admin': 'Terminal terminated by admin',
       'terminal.rejected': 'Terminal refused',
+      'crypto.key_rotated': 'Secrets re-encrypted (key rotation)',
     },
 
     dialog: { cancel: 'Cancel', confirm: 'Confirm', done: 'Done', copy: 'Copy' },

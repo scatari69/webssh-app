@@ -13,8 +13,17 @@ const PUBLIC_COLUMNS = `id, username, role, is_active, totp_enabled, totp_confir
 
 const NOW = () => new Date().toISOString();
 
-function list() {
+function list({ limit, offset = 0 } = {}) {
+  if (limit !== undefined) {
+    return getDb()
+      .prepare(`SELECT ${PUBLIC_COLUMNS} FROM users ORDER BY username COLLATE NOCASE LIMIT ? OFFSET ?`)
+      .all(limit, offset);
+  }
   return getDb().prepare(`SELECT ${PUBLIC_COLUMNS} FROM users ORDER BY username COLLATE NOCASE`).all();
+}
+
+function count() {
+  return getDb().prepare('SELECT COUNT(*) AS count FROM users').get().count;
 }
 
 function findPublicById(id) {
@@ -137,6 +146,7 @@ function toPublic(user) {
 
 module.exports = {
   list,
+  count,
   findById,
   findPublicById,
   findByUsername,

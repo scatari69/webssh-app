@@ -147,6 +147,13 @@ async function startEnrollment() {
     el('enroll-secret').textContent = result.secret;
     const link = el('otpauth-link');
     link.href = result.otpauth_uri;
+    const qrImg = el('enroll-qr');
+    if (result.qr_data_uri) {
+      qrImg.src = result.qr_data_uri;
+      qrImg.classList.remove('hidden');
+    } else {
+      qrImg.classList.add('hidden');
+    }
     showStep('enroll');
   } catch (err) {
     showError(err instanceof ApiError ? err.message : t('login.enrollFailed'));

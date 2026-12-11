@@ -115,6 +115,13 @@ el('enable').addEventListener('click', (event) =>
       const result = await api.post('/api/totp/enroll');
       el('enroll-secret').textContent = result.secret;
       el('otpauth-link').href = result.otpauth_uri;
+      const qrImg = el('enroll-qr');
+      if (result.qr_data_uri) {
+        qrImg.src = result.qr_data_uri;
+        qrImg.classList.remove('hidden');
+      } else {
+        qrImg.classList.add('hidden');
+      }
       el('enroll-code').value = '';
       showStep('enroll');
       el('enroll-code').focus();

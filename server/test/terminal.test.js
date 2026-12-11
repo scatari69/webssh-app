@@ -492,4 +492,80 @@ describe('WebSocket-терминал', { skip }, () => {
       assert.match(reasons.detail, /message_too_large/);
     });
   });
+
+  describe('переподключение после обрыва', () => {
+    before(async () => {
+      ctx.resetDb();
+      await ctx.createUser({ username: 'admin', role: 'admin' });
+      await ctx.createUser({ username: 'operator', role: 'user' });
+      await ctx.createUser({ username: 'other', role: 'user' });
+      await configureHost();
+      operatorCookie = await loginOperator();
+    });
+
+    it('сохраняет шелл и проигрывает накопленный вывод при возврате с session_id', async () => {
+      const { client: first } = await wsClient.connect(server.wsUrl, { cookie: operatorCookie });
+      await first.waitForMessage('ready');
+      const ready1 = first.message('ready');
+      assert.equal(ready1.reattached, false);
+      const sessionId = ready1.session_id;
+
+      // Задаём переменную окружения и запускаем отложенный вывод, который
+      // случится уже после обрыва WebSocket.
+      first.write('REATTACH_PROOF=alive; (sleep 0.4; echo "MISSED-WHILE-OFFLINE") &\n');
+      await first.waitForOutput('REATTACH_PROOF=alive');
+
+      // Имитируем внезапный обрыв сети (код 1006 на сервере).
+      first.ws.terminate();
+      await new Promise((resolve) => setTimeout(resolve, 700));
+
+      const { client: second } = await wsClient.connect(
+        `${server.wsUrl}?session_id=${encodeURIComponent(sessionId)}`,
+        { cookie: operatorCookie }
+      );
+      await second.waitForMessage('ready');
+      const ready2 = second.message('ready');
+      assert.equal(ready2.session_id, sessionId);
+      assert.equal(ready2.reattached, true);
+
+      // Вывод, появившийся во время офлайна, должен приехать из буфера.
+      await second.waitForOutput('MISSED-WHILE-OFFLINE');
+
+      // И это действительно тот же самый шелл — переменная на месте.
+      second.write('echo "STATE=$REATTACH_PROOF"\n');
+      await second.waitForOutput('STATE=alive');
+
+      second.close();
+      await second.waitForClose();
+    });
+
+    it('чужой пользователь не может прицепиться к чужому session_id', async () => {
+      const otherRes = await ctx
+        .request(server.baseUrl)
+        .post('/api/login')
+        .send({ username: 'other', password: ctx.DEFAULT_PASSWORD });
+      const otherCookie = wsClient.cookieFrom(otherRes);
+
+      const { client: owner } = await wsClient.connect(server.wsUrl, { cookie: operatorCookie });
+      await owner.waitForMessage('ready');
+      const ownerSessionId = owner.message('ready').session_id;
+
+      owner.ws.terminate();
+      await new Promise((resolve) => setTimeout(resolve, 150));
+
+      // Чужой пользователь получает свой новый терминал, а не чужой шелл.
+      const { client: intruder } = await wsClient.connect(
+        `${server.wsUrl}?session_id=${encodeURIComponent(ownerSessionId)}`,
+        { cookie: otherCookie }
+      );
+      await intruder.waitForMessage('ready');
+      const intruderReady = intruder.message('ready');
+      assert.equal(intruderReady.reattached, false);
+      assert.notEqual(intruderReady.session_id, ownerSessionId);
+
+      intruder.close();
+      await intruder.waitForClose();
+      require('../src/ssh/manager').closeAll('test_cleanup');
+    });
+  });
 });

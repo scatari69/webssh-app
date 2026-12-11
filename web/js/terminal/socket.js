@@ -36,10 +36,30 @@ const CLOSE_CODE_ERRORS = {
 
 const BASE_DELAY_MS = 1000;
 const MAX_DELAY_MS = 30_000;
+const SESSION_STORAGE_KEY = 'webssh.terminalSessionId';
 
-function socketUrl() {
+function readSavedSessionId() {
+  try {
+    return window.sessionStorage.getItem(SESSION_STORAGE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedSessionId(sessionId) {
+  try {
+    if (sessionId) window.sessionStorage.setItem(SESSION_STORAGE_KEY, sessionId);
+    else window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Режим без хранилища — переподключение всё равно сработает в рамках
+    // открытой вкладки за счёт поля this.sessionId в памяти.
+  }
+}
+
+function socketUrl(sessionId) {
   const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${scheme}//${window.location.host}/ws/terminal`;
+  const base = `${scheme}//${window.location.host}/ws/terminal`;
+  return sessionId ? `${base}?session_id=${encodeURIComponent(sessionId)}` : base;
 }
 
 export class TerminalSocket {
@@ -58,6 +78,12 @@ export class TerminalSocket {
     this.pendingSize = null;
     this.manualClose = false;
     this.lastError = null;
+    this.sessionId = readSavedSessionId();
+  }
+
+  setSessionId(sessionId) {
+    this.sessionId = sessionId || null;
+    writeSavedSessionId(this.sessionId);
   }
 
   connect() {
@@ -68,7 +94,7 @@ export class TerminalSocket {
     this.opened = false;
     this.handlers.onState({ state: 'connecting' });
 
-    const ws = new WebSocket(socketUrl());
+    const ws = new WebSocket(socketUrl(this.sessionId));
     // Байты вывода приходят двоичными кадрами; ArrayBuffer отдаём в xterm
     // без промежуточного декодирования — он сам разбирает UTF-8 и корректно
     // склеивает символы, разрезанные границей порции.
@@ -76,6 +102,7 @@ export class TerminalSocket {
     this.ws = ws;
 
     ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.opened = true;
       this.attempt = 0;
       this.lastError = null;
@@ -83,12 +110,16 @@ export class TerminalSocket {
     };
 
     ws.onmessage = (event) => {
+      if (this.ws !== ws) return;
       if (typeof event.data === 'string') {
         let message;
         try {
           message = JSON.parse(event.data);
         } catch {
           return;
+        }
+        if (message.type === 'ready' && message.session_id) {
+          this.setSessionId(message.session_id);
         }
         if (message.type === 'error') this.lastError = message;
         this.handlers.onMessage(message);
@@ -102,8 +133,10 @@ export class TerminalSocket {
     };
 
     ws.onclose = (event) => {
+      if (this.ws !== ws) return;
       this.ws = null;
       if (this.manualClose) {
+        this.setSessionId(null);
         this.handlers.onState({ state: 'closed', manual: true });
         return;
       }
@@ -112,11 +145,13 @@ export class TerminalSocket {
       // человек набрал exit. Молча открывать ему новую сессию не нужно —
       // предлагаем сделать это кнопкой.
       if (event.code === 1000) {
+        this.setSessionId(null);
         this.handlers.onState({ state: 'closed', code: event.code });
         return;
       }
 
       const fatal = FATAL_CLOSE_CODES.has(event.code);
+      if (fatal) this.setSessionId(null);
       this.handlers.onState({
         state: fatal ? 'error' : 'reconnecting',
         code: event.code,
@@ -191,6 +226,7 @@ export class TerminalSocket {
 
   close() {
     this.manualClose = true;
+    this.setSessionId(null);
     this.clearTimers();
     if (this.ws) this.ws.close(1000, 'client');
   }

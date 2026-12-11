@@ -84,6 +84,36 @@ function format(options, iso) {
 export const formatDateTime = (iso) => format({ dateStyle: 'short', timeStyle: 'medium' }, iso);
 export const formatDate = (iso) => format({ dateStyle: 'medium' }, iso);
 
+export function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
+/** Простая листалка «Назад / Вперёд»; скрывается, если всё помещается на одной странице. */
+export function renderPager(container, { total, limit, offset, onPage }) {
+  container.replaceChildren();
+  if (total <= limit) return;
+
+  const from = offset + 1;
+  const to = Math.min(offset + limit, total);
+
+  const prev = node('button', 'btn btn-small', t('pager.prev'));
+  prev.type = 'button';
+  prev.disabled = offset <= 0;
+  prev.addEventListener('click', () => onPage(Math.max(0, offset - limit)));
+
+  const info = node('span', 'card-meta', t('pager.range', { from, to, total }));
+
+  const next = node('button', 'btn btn-small', t('pager.next'));
+  next.type = 'button';
+  next.disabled = offset + limit >= total;
+  next.addEventListener('click', () => onPage(offset + limit));
+
+  container.append(prev, info, next);
+}
+
 /* --------------------------------------------------------- таблицы */
 
 /**

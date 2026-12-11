@@ -42,6 +42,28 @@ describe('админ API: пользователи', () => {
       assert.equal(dump.includes('password_hash'), false);
       assert.equal(dump.includes('totp_secret'), false);
     });
+
+    it('листает пользователей по limit и offset и возвращает total', async () => {
+      await ctx.createUser({ username: 'charlie', role: 'user' });
+      await ctx.createUser({ username: 'bravo', role: 'user' });
+
+      const page1 = await adminAgent.get('/api/admin/users?limit=2&offset=0');
+      assert.equal(page1.status, 200);
+      assert.equal(page1.body.total, 4);
+      assert.equal(page1.body.limit, 2);
+      assert.equal(page1.body.offset, 0);
+      assert.deepEqual(
+        page1.body.users.map((u) => u.username),
+        ['admin', 'bravo']
+      );
+
+      const page2 = await adminAgent.get('/api/admin/users?limit=2&offset=2');
+      assert.equal(page2.status, 200);
+      assert.deepEqual(
+        page2.body.users.map((u) => u.username),
+        ['charlie', 'member']
+      );
+    });
   });
 
   describe('создание', () => {

@@ -73,6 +73,7 @@
       <!-- Шаг 3: первая привязка двухфакторки -->
       <form class="login-step hidden" id="enroll-step" novalidate>
         <p class="login-subtitle" style="margin: 0" data-i18n="login.enrollHint">Для этой учётной записи нужна двухфакторная аутентификация.</p>
+        <img class="qr-code hidden" id="enroll-qr" width="196" height="196" data-i18n-attr="alt:login.qrAlt" alt="QR-код для приложения-аутентификатора" />
         <a class="otpauth-link" id="otpauth-link" href="#" rel="noopener" data-i18n="login.enrollOpenApp">Открыть в приложении-аутентификаторе</a>
         <div class="field">
           <label for="enroll-secret" data-i18n="login.enrollManual">Или введите секрет вручную</label>

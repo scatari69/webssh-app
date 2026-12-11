@@ -157,7 +157,35 @@ function createWebSocketServer({ server, sessionMiddleware }) {
   return wss;
 }
 
+function requestedSessionId(req) {
+  try {
+    const id = new URL(req.url, 'http://localhost').searchParams.get('session_id');
+    return id && id.length <= 64 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 function handleConnection({ ws, req, user }) {
+  const sessionId = requestedSessionId(req);
+  if (sessionId) {
+    const existing = manager.get(sessionId);
+    // Переподключиться можно только к собственной живой сессии. Истекший
+    // или чужой идентификатор не даёт отказа — открываем новый терминал,
+    // чтобы человек не застревал на ошибке после долгого офлайна.
+    if (
+      existing &&
+      existing.user.id === user.id &&
+      existing.attach({
+        ws,
+        ip: clientIp(req),
+        userAgent: req.headers['user-agent'] || null,
+      })
+    ) {
+      return;
+    }
+  }
+
   const permitted = manager.canOpen(user.id);
 
   if (!permitted.ok) {

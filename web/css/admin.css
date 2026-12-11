@@ -405,6 +405,32 @@
   align-items: center;
 }
 
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.filter-bar .input {
+  flex: 1 1 160px;
+  min-width: 140px;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.pager:empty {
+  display: none;
+}
+
 /* -------------------------------------------------------- диалог */
 
 .dialog {

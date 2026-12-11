@@ -78,13 +78,18 @@ describe('TOTP', () => {
       ({ agent } = await ctx.beginLogin('admin'));
     });
 
-    it('выдаёт секрет и ссылку для аутентификатора', async () => {
+    it('выдаёт секрет, ссылку и QR-код для аутентификатора', async () => {
       const res = await agent.post('/api/totp/enroll').send({});
 
       assert.equal(res.status, 200);
       assert.match(res.body.secret, /^[A-Z2-7]{16,}$/);
       assert.match(res.body.otpauth_uri, /^otpauth:\/\/totp\//);
       assert.match(res.body.otpauth_uri, /issuer=webssh/);
+      assert.match(res.body.qr_data_uri, /^data:image\/svg\+xml;base64,/);
+
+      const svg = Buffer.from(res.body.qr_data_uri.split(',')[1], 'base64').toString('utf8');
+      assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 \d+ \d+"/);
+      assert.match(svg, /<path fill="#000" d="M/);
     });
 
     it('не подтверждается неверным кодом и сессию не выдаёт', async () => {

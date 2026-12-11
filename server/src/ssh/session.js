@@ -8,6 +8,7 @@ const config = require('../config');
 const audit = require('../services/audit');
 const {
   CLOSE,
+  closeWith,
   failAndClose,
   parseClientMessage,
   sendData,
@@ -16,6 +17,7 @@ const {
 } = require('../ws/protocol');
 const configStore = require('./configStore');
 const { createHostVerifier } = require('./hostKey');
+const { ReplayBuffer } = require('./replayBuffer');
 
 const TERM = 'xterm-256color';
 const DEFAULT_COLS = 80;
@@ -84,7 +86,16 @@ class TerminalSession {
     this.cols = DEFAULT_COLS;
     this.rows = DEFAULT_ROWS;
 
+    this.detachedAt = null;
+    this.detachTimer = null;
+    this.wsHandlers = null;
+    this.replayBuffer = new ReplayBuffer(config.limits.replayBufferBytes);
+
     this.onClosed = null;
+  }
+
+  get isDetached() {
+    return this.detachedAt !== null;
   }
 
   audit(action, extra = {}) {
@@ -234,12 +245,18 @@ class TerminalSession {
 
       const forward = (chunk) => {
         this.bytesOut += chunk.length;
-        sendData(this.ws, chunk, () => {
-          if (this.stream && this.stream.isPaused() && this.ws.bufferedAmount < BUFFER_LOW_WATER) {
+        if (!this.ws || this.ws.readyState !== this.ws.OPEN) {
+          this.replayBuffer.push(chunk);
+          return;
+        }
+        const ws = this.ws;
+        sendData(ws, chunk, () => {
+          if (this.ws !== ws) return;
+          if (this.stream && this.stream.isPaused() && ws.bufferedAmount < BUFFER_LOW_WATER) {
             this.stream.resume();
           }
         });
-        if (this.ws.bufferedAmount > BUFFER_HIGH_WATER) stream.pause();
+        if (ws.bufferedAmount > BUFFER_HIGH_WATER) stream.pause();
       };
 
       stream.on('data', forward);
@@ -250,7 +267,9 @@ class TerminalSession {
       stream.on('close', () => this.finish(CLOSE.NORMAL, null, null));
 
       stream.on('exit', (code, signal) => {
-        sendJson(this.ws, { type: 'exit', code: code ?? null, signal: signal ?? null });
+        if (this.ws) {
+          sendJson(this.ws, { type: 'exit', code: code ?? null, signal: signal ?? null });
+        }
       });
 
       this.audit('terminal.open', {
@@ -262,17 +281,24 @@ class TerminalSession {
         },
       });
 
-      sendJson(this.ws, {
-        type: 'ready',
-        session_id: this.id,
-        cols: this.cols,
-        rows: this.rows,
-      });
+      if (this.ws) {
+        sendJson(this.ws, {
+          type: 'ready',
+          session_id: this.id,
+          cols: this.cols,
+          rows: this.rows,
+          reattached: false,
+        });
+      }
     });
   }
 
   attachClientHandlers() {
-    this.ws.on('message', (raw, isBinary) => {
+    const ws = this.ws;
+    if (!ws) return;
+
+    const onMessage = (raw, isBinary) => {
+      if (this.ws !== ws) return;
       const message = parseClientMessage(raw, isBinary);
 
       // Отсчёт простоя ведётся по действиям человека, а не по любому
@@ -297,21 +323,29 @@ class TerminalSession {
           break;
 
         case 'ping':
-          sendJson(this.ws, { type: 'pong' });
+          sendJson(ws, { type: 'pong' });
           break;
 
         case 'error':
-          sendJson(this.ws, { type: 'error', error: message.error, message: 'Некорректное сообщение.' });
+          sendJson(ws, { type: 'error', error: message.error, message: 'Некорректное сообщение.' });
           break;
 
         default:
           break;
       }
-    });
+    };
 
-    this.ws.on('close', () => this.finish(CLOSE.NORMAL, null, null));
+    const onClose = (code) => {
+      if (this.ws !== ws) return;
+      if (this.shouldDetach(code)) {
+        this.detach(code);
+        return;
+      }
+      this.finish(CLOSE.NORMAL, null, null);
+    };
 
-    this.ws.on('error', (err) => {
+    const onError = (err) => {
+      if (this.ws !== ws) return;
       // Кадр сверх maxPayload ws отбрасывает сам, не дочитывая, и сообщает
       // об этом ошибкой. Причина должна попасть в журнал под своим именем:
       // иначе обрыв выглядит как обычное закрытие, и понять, что клиент
@@ -324,8 +358,128 @@ class TerminalSession {
         );
         return;
       }
+      if (this.shouldDetach(null)) {
+        this.detach(null);
+        return;
+      }
       this.finish(CLOSE.NORMAL, null, null);
+    };
+
+    this.wsHandlers = { onMessage, onClose, onError };
+    ws.on('message', onMessage);
+    ws.on('close', onClose);
+    ws.on('error', onError);
+  }
+
+  detachWsHandlers(ws) {
+    if (!ws || !this.wsHandlers) return;
+    ws.off('message', this.wsHandlers.onMessage);
+    ws.off('close', this.wsHandlers.onClose);
+    ws.off('error', this.wsHandlers.onError);
+    this.wsHandlers = null;
+  }
+
+  /**
+   * Удерживать PTY имеет смысл только после обрыва уже открытого шелла:
+   * явный выход клиента (1000) или закрытие без кода (1005) завершают
+   * сессию сразу, а обрыв сети (1006) или уход вкладки (1001) переводят её
+   * в режим ожидания переподключения.
+   */
+  shouldDetach(closeCode) {
+    if (this.closed || !this.stream) return false;
+    if (config.limits.detachGraceMs <= 0) return false;
+    if (closeCode === CLOSE.NORMAL || closeCode === 1005) return false;
+    return true;
+  }
+
+  /** Отцепляет WebSocket и держит PTY открытым в течение DETACH_GRACE_MS. */
+  detach(closeCode = null) {
+    if (this.closed || this.detachedAt !== null) return;
+
+    const oldWs = this.ws;
+    this.detachWsHandlers(oldWs);
+    this.ws = null;
+
+    // Если поток стоял на паузе из-за медленного старого сокета — снимаем
+    // паузу, чтобы процессы на удалённом хосте не зависали на записи в PTY.
+    if (this.stream && this.stream.isPaused()) {
+      this.stream.resume();
+    }
+
+    this.detachedAt = Date.now();
+    this.audit('terminal.detach', {
+      detail: {
+        grace_ms: config.limits.detachGraceMs,
+        close_code: closeCode ?? null,
+      },
     });
+
+    this.detachTimer = setTimeout(() => {
+      this.detachTimer = null;
+      this.finish(CLOSE.NORMAL, 'detach_timeout', null);
+    }, config.limits.detachGraceMs);
+    this.detachTimer.unref();
+  }
+
+  /**
+   * Подключает новый WebSocket к живой сессии и проигрывает вывод,
+   * накопившийся за время обрыва.
+   *
+   * @returns {boolean} удалось ли прицепиться
+   */
+  attach({ ws, ip, userAgent }) {
+    if (this.closed || !this.stream) return false;
+
+    if (this.detachTimer) {
+      clearTimeout(this.detachTimer);
+      this.detachTimer = null;
+    }
+
+    // Клиент мог переподключиться быстрее, чем сервер заметил обрыв старого
+    // TCP-сокета (типично при смене Wi-Fi ↔ LTE). Отцепляем обработчики
+    // старого сокета до закрытия, чтобы его close не оборвал новую связь.
+    let replacedActive = false;
+    if (this.ws) {
+      replacedActive = true;
+      const staleWs = this.ws;
+      this.detachWsHandlers(staleWs);
+      this.ws = null;
+      closeWith(staleWs, CLOSE.NORMAL, 'session_reattached');
+    }
+
+    const detachedMs = this.detachedAt !== null ? Date.now() - this.detachedAt : 0;
+    this.detachedAt = null;
+    this.ws = ws;
+    if (ip !== undefined) this.ip = ip;
+    if (userAgent !== undefined) this.userAgent = userAgent;
+    this.lastActivityAt = Date.now();
+
+    this.attachClientHandlers();
+
+    sendJson(this.ws, {
+      type: 'ready',
+      session_id: this.id,
+      cols: this.cols,
+      rows: this.rows,
+      reattached: true,
+    });
+
+    const replayedBytes = this.replayBuffer.size;
+    const replayTruncated = this.replayBuffer.truncated;
+    for (const chunk of this.replayBuffer.drain()) {
+      sendData(this.ws, chunk);
+    }
+
+    this.audit('terminal.reattach', {
+      detail: {
+        detached_ms: detachedMs,
+        replayed_bytes: replayedBytes,
+        replay_truncated: replayTruncated,
+        replaced_active: replacedActive,
+      },
+    });
+
+    return true;
   }
 
   isIdle(now = Date.now()) {
@@ -346,8 +500,18 @@ class TerminalSession {
     if (this.closed) return;
     this.closed = true;
 
-    if (error) {
-      sendJson(this.ws, { type: 'error', error, message });
+    if (this.detachTimer) {
+      clearTimeout(this.detachTimer);
+      this.detachTimer = null;
+    }
+    this.replayBuffer.clear();
+
+    const ws = this.ws;
+    this.detachWsHandlers(ws);
+    this.ws = null;
+
+    if (ws && error) {
+      sendJson(ws, { type: 'error', error, message });
     }
 
     if (this.stream) {
@@ -365,9 +529,9 @@ class TerminalSession {
       }
     }
 
-    if (this.ws.readyState === this.ws.OPEN || this.ws.readyState === this.ws.CONNECTING) {
+    if (ws && (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING)) {
       try {
-        this.ws.close(code, error || 'closed');
+        ws.close(code, error || 'closed');
       } catch {
         // Кадр закрытия — лучшее усилие, не повод падать.
       }

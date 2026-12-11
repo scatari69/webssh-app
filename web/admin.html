@@ -32,11 +32,13 @@
       <section class="card" aria-labelledby="users-title">
         <div class="card-head">
           <h2 class="card-title" id="users-title" data-i18n="users.title">Пользователи</h2>
+          <span class="card-meta" id="users-count"></span>
           <button class="btn btn-small" type="button" id="users-refresh" data-i18n="admin.refresh">Обновить</button>
         </div>
         <p class="card-hint" data-i18n="users.hint"></p>
 
         <div id="users-table"></div>
+        <div class="pager" id="users-pager"></div>
 
         <h3 class="subtitle" data-i18n="users.createTitle">Создать пользователя</h3>
         <form class="form-grid" id="create-user-form" autocomplete="off">
@@ -98,6 +100,18 @@
             <button class="btn btn-primary" type="submit" id="create-user-submit" data-i18n="users.create">Создать</button>
           </div>
         </form>
+      </section>
+
+      <!-- ============================================= живые сессии -->
+      <section class="card" aria-labelledby="sessions-title">
+        <div class="card-head">
+          <h2 class="card-title" id="sessions-title" data-i18n="sessions.title">Активные сессии</h2>
+          <span class="card-meta" id="sessions-count"></span>
+          <button class="btn btn-small" type="button" id="sessions-refresh" data-i18n="admin.refresh">Обновить</button>
+        </div>
+        <p class="card-hint" data-i18n="sessions.hint"></p>
+
+        <div id="sessions-table"></div>
       </section>
 
       <!-- ==================================================== SSH-хост -->
@@ -215,7 +229,38 @@
         </div>
         <p class="card-hint" data-i18n="audit.hint"></p>
 
+        <form class="filter-bar" id="audit-filter" autocomplete="off">
+          <input
+            class="input"
+            id="audit-filter-actor"
+            type="text"
+            maxlength="64"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            data-i18n-attr="placeholder:audit.filterActor"
+          />
+          <input
+            class="input"
+            id="audit-filter-action"
+            type="text"
+            maxlength="64"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            data-i18n-attr="placeholder:audit.filterAction"
+          />
+          <select class="input" id="audit-filter-outcome">
+            <option value="" data-i18n="audit.filterOutcomeAll">Любой итог</option>
+            <option value="success" data-i18n="audit.success">успех</option>
+            <option value="failure" data-i18n="audit.failure">отказ</option>
+          </select>
+          <button class="btn btn-small btn-primary" type="submit" data-i18n="audit.filterApply">Найти</button>
+          <button class="btn btn-small" type="button" id="audit-filter-reset" data-i18n="audit.filterReset">Сбросить</button>
+        </form>
+
         <div id="audit-table"></div>
+        <div class="pager" id="audit-pager"></div>
       </section>
     </main>
 

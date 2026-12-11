@@ -103,4 +103,35 @@ describe('журнал действий', () => {
 
     assert.equal(after, before);
   });
+
+  it('фильтрует журнал по action, actor и outcome и пересчитывает total', async () => {
+    await admin.post('/api/admin/users').send({ username: 'filtered', role: 'user' });
+    await ctx.request(ctx.app).post('/api/login').send({ username: 'member', password: 'wrong-password' });
+
+    const byAction = await admin.get('/api/admin/audit?action=user.');
+    assert.equal(byAction.status, 200);
+    assert.ok(byAction.body.entries.length >= 1);
+    assert.ok(byAction.body.entries.every((e) => e.action.startsWith('user.')));
+    assert.equal(byAction.body.total, byAction.body.entries.length);
+
+    const byOutcome = await admin.get('/api/admin/audit?outcome=failure&actor=mem');
+    assert.equal(byOutcome.status, 200);
+    assert.ok(byOutcome.body.entries.length >= 1);
+    assert.ok(byOutcome.body.entries.every((e) => e.outcome === 'failure' && /mem/i.test(e.actor_username)));
+  });
+
+  it('ротация удаляет только записи старше AUDIT_RETENTION_DAYS', () => {
+    const audit = require('../src/services/audit');
+    const oldDate = new Date(Date.now() - 400 * 86_400_000).toISOString();
+    ctx
+      .getDb()
+      .prepare("INSERT INTO audit_log (action, outcome, created_at) VALUES ('old.event', 'success', ?)")
+      .run(oldDate);
+
+    const before = audit.count();
+    const removed = audit.prune(365);
+
+    assert.equal(removed, 1);
+    assert.equal(audit.count(), before - 1);
+  });
 });

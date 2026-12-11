@@ -183,6 +183,7 @@ const socket = new TerminalSocket({
         handshakeFailures = 0;
         hideOverlay();
         setStatus('connected', 'term.statusConnected');
+        if (message.reattached) showToast(t('toast.reattached'));
         term.focus();
         break;
 

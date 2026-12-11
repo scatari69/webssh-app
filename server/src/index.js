@@ -9,6 +9,7 @@ const { createApp } = require('./app');
 const { closeDb } = require('./db');
 const { migrate } = require('./db/migrate');
 const { seed } = require('./db/seed');
+const audit = require('./services/audit');
 const manager = require('./ssh/manager');
 const { createWebSocketServer } = require('./ws/server');
 
@@ -82,6 +83,7 @@ function main() {
   prepareDataDirs();
   migrate();
   seed();
+  audit.startPruner();
 
   const app = createApp();
   const server = http.createServer(app);
@@ -105,6 +107,7 @@ function main() {
     // соединений, а WebSocket сам по себе не закроется никогда.
     manager.closeAll();
     manager.stopIdleSweeper();
+    audit.stopPruner();
 
     server.close(() => {
       closeDb();
