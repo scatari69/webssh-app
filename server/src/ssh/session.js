@@ -66,12 +66,13 @@ function classifyConnectionError(err) {
 }
 
 class TerminalSession {
-  constructor({ ws, user, ip, userAgent }) {
+  constructor({ ws, user, ip, userAgent, webSessionId = null }) {
     this.id = crypto.randomUUID();
     this.ws = ws;
     this.user = user;
     this.ip = ip;
     this.userAgent = userAgent;
+    this.webSessionId = webSessionId;
 
     this.conn = null;
     this.stream = null;
@@ -427,7 +428,7 @@ class TerminalSession {
    *
    * @returns {boolean} удалось ли прицепиться
    */
-  attach({ ws, ip, userAgent }) {
+  attach({ ws, ip, userAgent, webSessionId }) {
     if (this.closed || !this.stream) return false;
 
     if (this.detachTimer) {
@@ -452,6 +453,7 @@ class TerminalSession {
     this.ws = ws;
     if (ip !== undefined) this.ip = ip;
     if (userAgent !== undefined) this.userAgent = userAgent;
+    if (webSessionId !== undefined) this.webSessionId = webSessionId;
     this.lastActivityAt = Date.now();
 
     this.attachClientHandlers();

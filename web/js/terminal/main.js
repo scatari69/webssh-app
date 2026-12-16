@@ -261,12 +261,13 @@ function handleFatal(state) {
   // прийти незнакомый, и тогда показывается то, что прислал сервер.
   status = null;
 
-  // Сессия недействительна — дальше только через форму входа.
-  if (state.code === 4401 || state.code === 4403) {
+  // Сессия недействительна или закрыта из-за простоя — дальше только через вход.
+  if (state.code === 4401 || state.code === 4403 || state.code === 4408) {
+    const isIdle = state.code === 4408;
     overlay = {
       kind: 'error',
-      titleKey: 'term.loginRequiredTitle',
-      messageKey: 'term.loginRequiredMessage',
+      titleKey: isIdle ? 'errTitle.idle_timeout' : 'term.loginRequiredTitle',
+      messageKey: isIdle ? 'err.idle_timeout' : 'term.loginRequiredMessage',
       actionKey: 'term.goToLogin',
       onAction: () => window.location.assign('/login'),
     };

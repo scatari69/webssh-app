@@ -76,6 +76,16 @@ function destroy(req) {
   return new Promise((resolve, reject) => req.session.destroy((err) => (err ? reject(err) : resolve())));
 }
 
+/** Удаляет веб-сессию из SQLite по sid (логаут при простое терминала). */
+function destroyById(sid) {
+  if (!sid) return 0;
+  try {
+    return getDb().prepare('DELETE FROM sessions WHERE sid = ?').run(sid).changes;
+  } catch {
+    return 0;
+  }
+}
+
 /**
  * Полноценная сессия после успешного прохождения всех факторов.
  * Идентификатор перевыпускается: тот, что мог быть подсунут до входа,
@@ -114,5 +124,6 @@ module.exports = {
   regenerate,
   save,
   destroy,
+  destroyById,
   SqliteSessionStore,
 };

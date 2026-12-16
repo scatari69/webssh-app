@@ -137,7 +137,7 @@ const config = {
   limits: {
     maxSessionsPerUser: int('MAX_SESSIONS_PER_USER', 3, { min: 1 }),
     maxSessionsTotal: int('MAX_SESSIONS_TOTAL', 50, { min: 1 }),
-    idleTimeoutMs: int('IDLE_TIMEOUT_MS', 30 * 60 * 1000, { min: 60_000 }),
+    idleTimeoutMs: int('IDLE_TIMEOUT_MS', 15 * 60 * 1000, { min: 60_000 }),
     detachGraceMs: int('DETACH_GRACE_MS', 120_000, { min: 0 }),
     replayBufferBytes: int('REPLAY_BUFFER_BYTES', 256 * 1024, { min: 0 }),
     /*

@@ -163,5 +163,41 @@ describe('лимиты WebSocket-канала', () => {
 
       manager.closeAll('test_cleanup');
     });
+
+    it('при простое терминала разлогинивает веб-сессию, если нет других активных вкладок', () => {
+      const db = ctx.getDb();
+      const expire = new Date(Date.now() + 60_000).toISOString();
+      db.prepare('INSERT INTO sessions (sid, sess, expire) VALUES (?, ?, ?)').run(
+        'sid-idle',
+        JSON.stringify({ user: { id: user.id, username: user.username, role: user.role } }),
+        expire
+      );
+      db.prepare('INSERT INTO sessions (sid, sess, expire) VALUES (?, ?, ?)').run(
+        'sid-shared',
+        JSON.stringify({ user: { id: user.id, username: user.username, role: user.role } }),
+        expire
+      );
+
+      // Одна простаивающая вкладка — веб-сессия должна быть удалена.
+      const ws1 = new FakeWs();
+      const s1 = new TerminalSession({ ws: ws1, user, ip: '10.0.0.1', userAgent: 'test', webSessionId: 'sid-idle' });
+      s1.lastActivityAt = Date.now() - config.limits.idleTimeoutMs - 1000;
+      manager.register(s1);
+
+      // Две вкладки с общим sid: одна простаивает, вторая активна — веб-сессия остаётся.
+      const ws2 = new FakeWs();
+      const s2 = new TerminalSession({ ws: ws2, user, ip: '10.0.0.1', userAgent: 'test', webSessionId: 'sid-shared' });
+      s2.lastActivityAt = Date.now() - config.limits.idleTimeoutMs - 1000;
+      const ws3 = new FakeWs();
+      const s3 = new TerminalSession({ ws: ws3, user, ip: '10.0.0.1', userAgent: 'test', webSessionId: 'sid-shared' });
+      manager.register(s2);
+      manager.register(s3);
+
+      assert.equal(manager.sweepIdle(), 2);
+      assert.equal(db.prepare('SELECT 1 FROM sessions WHERE sid = ?').get('sid-idle'), undefined);
+      assert.ok(db.prepare('SELECT 1 FROM sessions WHERE sid = ?').get('sid-shared'));
+
+      manager.closeAll('test_cleanup');
+    });
   });
 });

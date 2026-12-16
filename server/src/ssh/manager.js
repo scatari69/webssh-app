@@ -1,6 +1,8 @@
 'use strict';
 
 const config = require('../config');
+const { destroyById: destroyWebSession } = require('../auth/session');
+const audit = require('../services/audit');
 const { CLOSE } = require('../ws/protocol');
 
 /**
@@ -94,11 +96,39 @@ function closeAll(reason = 'server_shutdown') {
   }
 }
 
+function hasOtherActiveSession(webSessionId, excludeId, now) {
+  for (const session of sessions.values()) {
+    if (session.id !== excludeId && session.webSessionId === webSessionId && !session.isIdle(now)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function sweepIdle(now = Date.now()) {
   let closed = 0;
   for (const session of [...sessions.values()]) {
     if (!session.isIdle(now)) continue;
+    const { id, webSessionId, user, ip, userAgent } = session;
     session.terminate(CLOSE.IDLE_TIMEOUT, 'idle_timeout', 'Сессия закрыта из-за простоя.');
+    // Разлогиниваем веб-сессию, если в этом же браузере нет другой активной
+    // вкладки терминала.
+    if (webSessionId && !hasOtherActiveSession(webSessionId, id, now)) {
+      if (destroyWebSession(webSessionId) > 0) {
+        try {
+          audit.record({
+            action: 'auth.logout',
+            userId: user.id,
+            actorUsername: user.username,
+            ip,
+            userAgent,
+            detail: { reason: 'idle_timeout' },
+          });
+        } catch {
+          // Сбой записи в журнал не должен мешать очистке сессий.
+        }
+      }
+    }
     closed += 1;
   }
   return closed;

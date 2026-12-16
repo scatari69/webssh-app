@@ -209,6 +209,7 @@ function handleConnection({ ws, req, user }) {
         ws,
         ip: clientIp(req),
         userAgent: req.headers['user-agent'] || null,
+        webSessionId: req.sessionID || null,
       })
     ) {
       return;
@@ -234,6 +235,7 @@ function handleConnection({ ws, req, user }) {
     user,
     ip: clientIp(req),
     userAgent: req.headers['user-agent'] || null,
+    webSessionId: req.sessionID || null,
   });
 
   manager.register(session);
